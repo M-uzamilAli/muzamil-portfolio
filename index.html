@@ -423,7 +423,7 @@
     /* ABOUT */
     .stats-row {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 28px 32px;
       margin-top: 36px;
       padding-top: 28px;
@@ -1622,6 +1622,7 @@
 
     /* MOBILE */
     @media (max-width: 600px) {
+      .stats-row { grid-template-columns: 1fr; gap: 24px; }
       nav { padding: 0 1.2rem; }
       .nav-links { gap: 1.2rem; }
       .nav-links li:nth-child(-n+2), .nav-links li:nth-child(4) { display: none; }
@@ -1754,20 +1755,16 @@
       </p>
       <div class="stats-row">
         <div class="stat">
-          <span class="stat-value" data-count="4">4</span>
-          <span class="stat-label">years writing code</span>
-        </div>
-        <div class="stat">
           <span class="stat-value" data-count="1">1</span>
-          <span class="stat-label">business running on my software daily</span>
+          <span class="stat-label">business served</span>
         </div>
         <div class="stat">
           <span class="stat-value" data-count="4">4</span>
-          <span class="stat-label">projects shipped end-to-end</span>
+          <span class="stat-label">projects shipped</span>
         </div>
         <div class="stat">
           <span class="stat-value" data-count="10" data-suffix="+">10+</span>
-          <span class="stat-label">students taught C programming</span>
+          <span class="stat-label">students taught</span>
         </div>
       </div>
     </section>
