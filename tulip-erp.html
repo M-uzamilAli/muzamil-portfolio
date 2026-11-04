@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Tulip ERP — putting the domain model in the database · Muzamil Ali</title>
+<title>Tulip ERP — digitizing deliveries and billing for a water plant · Muzamil Ali</title>
 <meta name="description" content="How I built a production ERP for an RO water plant with the business logic in PostgreSQL — billing snapshots, trigger-driven audit attribution, transactional dispatch, and what I'd do differently." />
 <link rel="canonical" href="https://www.muzamilali.online/tulip-erp.html" />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://www.muzamilali.online/tulip-erp.html" />
-<meta property="og:title" content="Tulip ERP — putting the domain model in the database" />
+<meta property="og:title" content="Tulip ERP — digitizing deliveries and billing for a water plant" />
 <meta property="og:description" content="A production ERP for an RO water plant, with the business logic in PostgreSQL. The decisions, the trade-offs, and what I'd change." />
 <meta property="og:image" content="https://www.muzamilali.online/pp2.jpg" />
 <link rel="icon" type="image/x-icon" href="/favicon.ico" />
@@ -385,7 +385,7 @@
 
   <header class="cs-header">
     <p class="cs-eyebrow">Case study</p>
-    <h1 class="cs-title">Tulip ERP — putting the domain model in the database</h1>
+    <h1 class="cs-title">Tulip ERP — digitizing deliveries and billing for a water plant</h1>
 
     <div class="cs-meta">
       <span>Role <b>Sole developer</b></span>
@@ -394,20 +394,19 @@
     </div>
 
     <p class="cs-lede">
-      A water plant in Karachi delivers bottled RO water to about a hundred regular customers.
-      Every morning someone wrote the day's deliveries onto a paper sheet, and at month end
-      someone else added those sheets up by hand to work out who owed what. The dispatch sheet
-      took around twenty minutes to prepare; the monthly billing reconciliation took considerably
-      longer, and was the part that actually went wrong.
+      I designed and built an ERP for a reverse osmosis (RO) water plant in Karachi serving
+      about a hundred regular customers. The system replaces paper-based delivery records and
+      manual monthly billing with customer management, daily dispatch, billing, and revenue reporting.
+      Daily dispatch preparation fell from approximately twenty minutes to under five minutes.
     </p>
 
     <div class="cs-result">
       <p class="cs-result-metric">20 min <span class="to">→</span> under 5 min</p>
-      <p class="cs-result-caption">daily dispatch preparation · the plant has run on this software every day since</p>
+      <p class="cs-result-caption">daily dispatch preparation · used daily by the plant</p>
     </div>
   </header>
 
-  <h2>The decision that shaped everything</h2>
+  <h2>Architecture: business rules in PostgreSQL</h2>
 
   <p>
     Almost all the business logic lives in PL/pgSQL, not Python. The FastAPI layer is a thin
@@ -417,32 +416,30 @@
 <pre><code>cursor.execute("call schema_sales.add_sales(%s)", (sale.model_dump_json(),))</code></pre>
 
   <p>
-    Procedures take one <code>jsonb</code> argument and unpack it internally, so partial updates
-    work without building SQL strings. <code>update_customer</code> uses the <code>?</code>
-    containment operator to tell “field absent” apart from “field explicitly null”, then
-    <code>COALESCE(v_new, existing)</code> in the <code>SET</code> list — a partial update with no
-    dynamic SQL anywhere.
+    Procedures accept a <code>jsonb</code> argument and unpack it internally. Partial updates
+    are handled in SQL without constructing dynamic queries. The <code>?</code> key-existence
+    operator checks whether a field was supplied; <code>COALESCE</code> retains the existing value
+    when the new SQL value is null. Supporting explicit field clearing requires separate handling.
   </p>
 
   <div class="cs-callout">
     <p>
-      <strong>Why.</strong> Three things write to this database: the API, the seed scripts, and me
-      in <code>psql</code> at 1am when something needs fixing. Rules enforced in Python only hold
+      <strong>Why.</strong> Three things write to this database: the API, seed scripts, and direct maintenance queries in <code>psql</code>. Rules enforced in Python only hold
       for the first one. Putting the invariants in the database means they hold for all three,
-      and they cannot be bypassed by a future caller I haven't written yet.
+      including future callers that use the same database procedures and constraints.
     </p>
   </div>
 
   <p>
     <strong>What it cost.</strong> Validation errors arrive as a database round-trip instead of a
     fast 422, and the Pydantic models ended up as little more than shape declarations — which
-    makes the Python layer misleading to read, because it looks like it validates and doesn't.
+    leaves validation responsibilities less clear to someone reading the API code.
     If I were starting again I'd mirror the cheap checks (ranges, enums, required fields) in
     Pydantic for fast feedback and keep the database as the authority, rather than treating it
     as either/or.
   </p>
 
-  <h2>Three pieces of domain logic I'm glad I got right</h2>
+  <h2>Billing and audit decisions</h2>
 
   <h3>1. Bills are snapshots, not live sums</h3>
 
@@ -484,7 +481,7 @@
 <span class="k">END IF</span>;</code></pre>
 
   <p>
-    So a human clicking “paid” in the UI locks the row permanently; the billing module flipping
+    So a human clicking “paid” in the UI marks the row as locked against billing reversal; the billing module flipping
     the same column leaves it reversible. Same column, same trigger, different meaning depending
     on who is writing — and the distinction is enforced rather than remembered.
   </p>
@@ -493,7 +490,7 @@
 
   <p>
     Every row records who last changed it. Rather than threading <code>modified_by</code> through
-    a dozen <code>UPDATE</code> statements, each procedure sets a transaction-local GUC once:
+    a dozen <code>UPDATE</code> statements, each procedure sets a transaction-local PostgreSQL setting once:
   </p>
 
 <pre><code><span class="k">PERFORM</span> set_config('app.user_id', v_user_id::text, <span class="k">true</span>);</code></pre>
@@ -505,17 +502,17 @@
     connection into someone else's request.
   </p>
 
-  <h2>Dispatch, and the one place atomicity is load-bearing</h2>
+  <h2>Keeping dispatch batches atomic</h2>
 
   <p>
-    The daily dispatch writes a lock row plus one sale per customer — about forty inserts. If
+    The daily dispatch writes a lock row plus one sale per customer in a single batch. If
     insert thirty fails validation, a half-dispatched day is worse than no dispatch: the lock says
     “done”, the sales say otherwise, and nobody can tell which customers were recorded.
   </p>
 
   <p>
-    One transaction per HTTP request, opened by a generator dependency that commits only after
-    the handler returns:
+    The request uses one transaction so dispatch records succeed or fail together. This simplified
+    excerpt shows the success path; error handling and connection cleanup are omitted:
   </p>
 
 <pre><code><span class="k">def</span> GET_DB():
@@ -538,56 +535,47 @@
     the application never has to check for one.
   </p>
 
-  <h2>What I'd change</h2>
+  <h2>Current limitations and planned improvements</h2>
 
   <p>
-    Writing this up made the gaps obvious, and they're more interesting than the parts that went
-    well.
+    The current implementation has limitations in database setup, query performance, and concurrent
+    dispatch handling. The following changes are proposed improvements, not completed fixes.
   </p>
 
-  <h3>Indexing, and the reason indexes wouldn't have helped</h3>
+  <h3>Date filtering and indexing</h3>
 
   <p>
-    There isn't a single <code>CREATE INDEX</code> in the migration set. Worse, adding one
-    wouldn't have fixed much, because every hot predicate is non-sargable —
-    <code>created_at::date = now()::date</code>,
-    <code>EXTRACT(MONTH FROM created_at) = p_month</code>,
-    <code>date_trunc('month', created_at)</code>. Wrapping the column in a function means Postgres
-    can't use an index on it at all, so every stats and billing read is a sequential scan. The fix
-    is to rewrite them as half-open ranges
-    (<code>created_at &gt;= $1 AND created_at &lt; $1 + interval '1 month'</code>) <em>and then</em>
-    index <code>(created_at)</code> and <code>(cust_id, created_at)</code>. At a hundred customers
-    the plant will never notice; at ten thousand rows a month it would be the first thing to fall
-    over. I learned the difference between “has an index” and “can use an index” from this.
+    Date filters apply functions to <code>created_at</code>, including casts to dates and
+    month extraction. These expressions can prevent direct use of a conventional index on the
+    timestamp column. I would rewrite the filters as half-open date ranges and evaluate indexes
+    on <code>created_at</code> and <code>(cust_id, created_at)</code> using query plans and representative data.
+    The benefit needs measurement as the dataset grows.
   </p>
 
   <h3>The migration set can't rebuild the database</h3>
 
   <p>
-    One SQL file is entirely commented out while the API still calls the functions it defines, and
-    the <code>sales</code> table DDL is truncated mid-statement. The functions are live in
-    production because I created them there, so everything works — but a clean rebuild from the
-    repo produces an app that 500s. For a project whose whole premise is “the logic lives in
-    Postgres”, that's the most serious structural flaw in it: the logic isn't actually in version
-    control, it's in a server. Numbered, idempotent, tested-from-scratch migrations are the fix,
-    and it's the first thing I'd do differently.
+    The repository’s SQL files do not yet reproduce the production database: one file is
+    commented out, and the <code>sales</code> table definition is incomplete. Some routines were
+    created directly in production. This makes a clean setup unreliable and is the highest-priority
+    improvement: bring all definitions into version control and verify a complete rebuild through
+    ordered migrations.
   </p>
 
-  <h3>Dispatch is N+1 by design</h3>
+  <h3>Reducing database round trips</h3>
 
   <p>
-    Forty customers means forty <code>CALL</code> round trips. Passing a <code>jsonb</code> array
+    Dispatch currently makes one <code>CALL</code> round trip per customer. Passing a <code>jsonb</code> array
     and looping server-side would make it one.
   </p>
 
-  <h3>Concurrency has a real hole</h3>
+  <h3>Preventing duplicate dispatches</h3>
 
   <p>
-    The “already dispatched today” check is a separate request from the dispatch itself, and the
-    dispatch log has no unique constraint on the date — so two tabs, or one fast double-click,
-    dispatches twice. The guard is client-side UI state, which is not a guard. A unique index on
-    <code>(dispatched_at::date)</code> closes it in one line. It's a textbook time-of-check /
-    time-of-use race and I shipped it without seeing it.
+    The check for an existing daily dispatch happens separately from dispatch submission, and
+    the dispatch log has no unique constraint for the business date. Concurrent requests can therefore
+    create duplicate dispatches. I would enforce uniqueness in the database using an explicit business
+    date, with the plant’s timezone defined, and handle duplicate submissions within the transaction.
   </p>
 
   <h2>Stack</h2>
