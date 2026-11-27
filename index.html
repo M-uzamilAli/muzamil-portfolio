@@ -1823,6 +1823,7 @@
               <span class="tag is-key">Python</span>
               <span class="tag is-key">TypeScript</span>
               <span class="tag">JavaScript</span>
+              <span class="tag">Rust</span>
               <span class="tag">C++</span>
               <span class="tag">C</span>
             </div>
@@ -2026,29 +2027,39 @@
           </div>
         </div>
 
-        <div class="project-card">
-          <button class="project-figure is-placeholder" type="button">
-            <span class="ph-label">Multiplayer Pong — gameplay</span>
+        <div class="project-card" id="p-snaprelay">
+          <button class="project-figure" type="button"
+                  data-media="video"
+                  data-mp4="snaprelay-demo.mp4"
+                  data-poster="snaprelay-poster.jpg"
+                  data-caption="SnapRelay — capture while you stay on the page, then one shortcut sends everything to the chat">
+            <img src="snaprelay-demo.gif" alt="SnapRelay demo: screenshots queue up, then land in the AI chat together" loading="lazy" width="480" height="270">
+            <span class="figure-badge">▶</span>
           </button>
           <div class="project-body">
-            <h3 class="project-name">Multiplayer Pong</h3>
-            <p class="project-sub">Real-time networked game</p>
+            <h3 class="project-name">SnapRelay</h3>
+            <p class="project-sub">Screenshots to AI chat, in one go</p>
             <p class="project-desc">
-              Pong in C++ with online, offline, and vs-computer modes, built on an object-oriented engine
-              with swappable themes and skins.
+              A Windows tray tool: capture screenshots from anywhere, let them queue in memory, and send them
+              all into ChatGPT, Claude, or WhatsApp with one shortcut, instead of snip, switch tab, paste,
+              switch back for each one.
             </p>
-            <p class="project-result">Two-player networked gameplay with 60 FPS rendering</p>
+            <p class="project-result">Same 9 screenshots: 17 tab switches down to 1</p>
             <div class="project-stack">
-              <span class="tag">C++</span>
-              <span class="tag">Raylib</span>
-              <span class="tag">ENet</span>
-              <span class="tag">OOP</span>
+              <span class="tag">Rust</span>
+              <span class="tag">Windows APIs</span>
+              <span class="tag">UI Automation</span>
+              <span class="tag">Inno Setup</span>
             </div>
           </div>
           <div class="project-links">
-              <a class="project-link" href="https://github.com/M-uzamilAli/Pong-OOP" target="_blank" rel="noopener">
+              <a class="project-link" href="https://github.com/M-uzamilAli/SnapRelay" target="_blank" rel="noopener">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
                 GitHub
+              </a>
+              <a class="project-link is-primary" href="https://github.com/M-uzamilAli/SnapRelay/releases/latest" target="_blank" rel="noopener">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z"/></svg>
+                Download
               </a>
           </div>
         </div>
@@ -2413,14 +2424,14 @@
         'tulip-erp        full-stack ERP for an RO water plant  [featured]',
         'smart-distiller  LLM pipeline — ~45 min triage → <30 sec',
         'notesflow        notes app with flexible auth (email/user/phone)',
-        'pong             real-time networked C++ game @ 60 FPS',
+        'snaprelay        rust tray app — 17 tab switches → 1',
         "run 'open projects' for the full stories",
       ],
       skills: () => [
         'ai/llm    openai api · prompt engineering · n8n workflows',
         'backend   fastapi · python · sqlalchemy · postgresql',
         'frontend  react · vite · tailwind css',
-        'langs     python · javascript · typescript · c++ · c · sql',
+        'langs     python · javascript · typescript · rust · c++ · c · sql',
       ],
       contact: () => [
         'email     me@muzamilali.online',
