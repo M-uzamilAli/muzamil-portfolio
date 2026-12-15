@@ -1657,7 +1657,10 @@
       scroll-snap-type: x mandatory;
       /* side padding lets the first and last card sit in the centre too */
       padding: 4px calc(50% - 150px) 18px;
+      scrollbar-width: none;
     }
+
+    .problems-track::-webkit-scrollbar { display: none; }
 
     .problems-track:focus-visible {
       outline: 2px solid var(--accent);
