@@ -2401,32 +2401,34 @@
         return p;
       };
 
-      PROBLEMS.forEach((item, i) => {
+      const items = [...PROBLEMS].sort((a, b) => a.order - b.order);
+      const step = (n) => String(n).padStart(2, '0');
+
+      items.forEach((item) => {
         const card = el('a', 'problem-card');
-        card.href = 'problem.html?id=' + encodeURIComponent(item.id);
-        card.dataset.tags = item.tags.map((t) => t.toLowerCase()).join(' ');
-        const tags = el('div', 'problem-tags');
-        item.tags.forEach((t) => {
-          const chip = el('span', 'tag', t);
-          chip.dataset.tag = t.toLowerCase();
-          tags.append(chip);
-        });
-        card.append(
-          el('span', 'problem-step', String(i + 1).padStart(2, '0')),
-          el('h3', 'problem-title', item.title),
-          line('Problem', item.problem),
-          line('Solution', item.solution),
-          tags,
-          el('span', 'problem-more', 'Read the full story →')
-        );
+        card.href = 'problem.html?slug=' + encodeURIComponent(item.slug);
+        const tagList = item.tags || [];
+        card.dataset.tags = tagList.map((t) => t.toLowerCase()).join(' ');
+        card.append(el('span', 'problem-step', step(item.order)), el('h3', 'problem-title', item.title));
+        if (item.oneLineProblem) card.append(line('Problem', item.oneLineProblem));
+        if (item.oneLineSolution) card.append(line('Solution', item.oneLineSolution));
+        if (tagList.length) {
+          const tags = el('div', 'problem-tags');
+          tagList.forEach((t) => {
+            const chip = el('span', 'tag', t);
+            chip.dataset.tag = t.toLowerCase();
+            tags.append(chip);
+          });
+          card.append(tags);
+        }
+        card.append(el('span', 'problem-more', 'Read the full story →'));
         track.append(card);
       });
 
       const next = el('div', 'problem-card is-next');
       next.append(
-        el('span', 'problem-step', String(PROBLEMS.length + 1).padStart(2, '0')),
-        el('h3', 'problem-title', 'Next problem coming soon'),
-        el('p', 'problem-line', 'The journey continues.')
+        el('span', 'problem-step', step(items.length ? items[items.length - 1].order + 1 : 1)),
+        el('h3', 'problem-title', 'Next problem coming soon')
       );
       track.append(next);
 

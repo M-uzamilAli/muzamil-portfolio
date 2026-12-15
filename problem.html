@@ -297,24 +297,24 @@
   .cs-options { list-style: none; margin-bottom: 18px; }
 
   .cs-option {
-    display: grid;
-    grid-template-columns: 170px 1fr;
-    gap: 16px;
-    align-items: baseline;
     padding: 13px 0;
     border-top: 1px solid var(--border);
   }
 
   .cs-option:last-child { border-bottom: 1px solid var(--border); }
 
-  .cs-option-name {
-    font-family: var(--mono);
-    font-size: 12.5px;
-    font-weight: 700;
+  .cs-option-label {
+    margin-bottom: 0;
+    font-size: 14.5px;
+    font-weight: 500;
     color: var(--text);
   }
 
-  .cs-option-note { font-size: 13.5px; color: var(--muted); }
+  .cs-option-note {
+    margin: 4px 0 0;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
 
   .cs-chosen {
     font-family: var(--mono);
@@ -328,57 +328,7 @@
     border-radius: 3px;
     margin-left: 8px;
     white-space: nowrap;
-  }
-
-  .cs-subhead {
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin: 28px 0 12px;
-  }
-
-  .cs-example {
-    padding: 14px 18px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    box-shadow: var(--shadow-card);
-    margin-bottom: 10px;
-  }
-
-  .cs-example-in {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--muted);
-    margin-bottom: 6px;
-  }
-
-  .cs-example-out {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 0;
-    color: var(--text);
-  }
-
-  .cs-list { margin: 0 0 18px 18px; color: var(--text-soft); }
-  .cs-list li { margin-bottom: 8px; }
-
-  .todo {
-    font-family: var(--mono);
-    font-size: 12.5px;
-    color: var(--muted);
-    border: 1px dashed var(--border-light);
-    border-radius: 6px;
-    padding: 10px 14px;
-    margin-bottom: 18px;
-  }
-
-  @media (max-width: 600px) {
-    .cs-option { grid-template-columns: 1fr; gap: 4px; }
+    vertical-align: 1px;
   }
 </style>
 </head>
@@ -430,7 +380,7 @@
     store.set('theme', root.classList.contains('light') ? 'light' : 'dark');
   });
 
-  // Fill the page from the PROBLEMS entry named in ?id=
+  // Fill the page from the PROBLEMS entry named in ?slug=; empty fields are left out
   (() => {
     const page = document.getElementById('problemPage');
 
@@ -441,29 +391,45 @@
       return node;
     };
 
-    const todo = (what) => el('p', 'todo', 'TODO: ' + what);
+    const paras = (value) => (Array.isArray(value) ? value : [value])
+      .filter((t) => typeof t === 'string' && t.trim())
+      .map((t) => el('p', '', t));
 
-    const paras = (list, what) => {
-      if (!list || !list.length) return [todo(what)];
-      return list.map((t) => el('p', '', t));
+    const icons = {
+      github: 'M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12',
+      caseStudy: 'M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm10 1.5V10h4.5L14 5.5zM7 13h10v1.6H7V13zm0 3.4h7V18H7v-1.6z'
     };
 
-    const section = (title, nodes) => [el('h2', '', title), ...nodes];
+    const link = (href, text, icon, external) => {
+      const a = el('a');
+      a.href = href;
+      if (external) { a.target = '_blank'; a.rel = 'noopener'; }
+      if (icon) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', icon);
+        svg.append(path);
+        a.append(svg);
+      }
+      a.append(document.createTextNode(text));
+      return a;
+    };
 
-    const foot = () => {
+    const foot = (links) => {
       const f = el('div', 'cs-foot');
-      const links = el('div', 'cs-foot-links');
-      const back = el('a', '', '← All problems');
-      back.href = 'index.html#problems';
-      links.append(back);
-      f.append(el('p', 'cs-foot-note', 'Written by Muzamil Ali'), links);
+      const row = el('div', 'cs-foot-links');
+      if (links && links.caseStudy) row.append(link(links.caseStudy, 'Case study', icons.caseStudy, false));
+      if (links && links.github) row.append(link(links.github, 'Repository', icons.github, true));
+      row.append(link('index.html#problems', '← All problems'));
+      f.append(el('p', 'cs-foot-note', 'Written by Muzamil Ali'), row);
       return f;
     };
 
     const list = typeof PROBLEMS === 'undefined' ? [] : PROBLEMS;
-    const id = new URLSearchParams(location.search).get('id');
-    const index = list.findIndex((p) => p.id === id);
-    const item = list[index];
+    const slug = new URLSearchParams(location.search).get('slug');
+    const item = list.find((p) => p.slug === slug);
 
     page.textContent = '';
     const header = el('header', 'cs-header');
@@ -478,70 +444,51 @@
       return;
     }
 
-    const d = item.detail || {};
     document.title = item.title + ' · Muzamil Ali';
 
-    const meta = el('div', 'cs-meta');
-    const tags = el('div', 'cs-tags');
-    (item.tags || []).forEach((t) => {
-      const chip = el('span', 'tag', t);
-      chip.dataset.tag = t.toLowerCase();
-      tags.append(chip);
-    });
-    meta.append(tags);
-
     header.append(
-      el('p', 'cs-eyebrow', "Problem I've solved · " + String(index + 1).padStart(2, '0')),
-      el('h1', 'cs-title', item.title),
-      meta,
-      el('p', 'cs-lede', item.problem || 'TODO: one-line problem')
+      el('p', 'cs-eyebrow', "Problem I've solved · " + String(item.order).padStart(2, '0')),
+      el('h1', 'cs-title', item.title)
     );
-
-    let options;
-    if (d.options && d.options.length) {
-      options = el('ul', 'cs-options');
-      d.options.forEach((o) => {
-        const row = el('li', 'cs-option');
-        const name = el('span', 'cs-option-name', o.name);
-        if (o.chosen) name.append(el('span', 'cs-chosen', 'Chosen'));
-        row.append(name, el('span', 'cs-option-note', o.note || 'TODO: note'));
-        options.append(row);
+    if (item.tags && item.tags.length) {
+      const meta = el('div', 'cs-meta');
+      const tags = el('div', 'cs-tags');
+      item.tags.forEach((t) => {
+        const chip = el('span', 'tag', t);
+        chip.dataset.tag = t.toLowerCase();
+        tags.append(chip);
       });
-      options = [options];
-    } else {
-      options = [todo('options I considered')];
+      meta.append(tags);
+      header.append(meta);
     }
+    if (item.oneLineProblem) header.append(el('p', 'cs-lede', item.oneLineProblem));
 
-    const solution = paras(d.solution, 'how the solution works');
-    if (d.examples && d.examples.length) {
-      solution.push(el('p', 'cs-subhead', 'Examples (made-up)'));
-      d.examples.forEach((ex) => {
-        const box = el('div', 'cs-example');
-        const out = el('p', 'cs-example-out', '“' + ex.output + '”');
-        (ex.flags || []).forEach((f) => out.append(el('span', 'tag', f)));
-        box.append(el('p', 'cs-example-in', ex.input), out);
-        solution.push(box);
+    const section = (title, nodes) => {
+      if (nodes.length) page.append(el('h2', '', title), ...nodes);
+    };
+
+    const options = (item.options || []).filter((o) => o && o.label);
+    let optionNodes = [];
+    if (options.length) {
+      const ul = el('ul', 'cs-options');
+      options.forEach((o) => {
+        const li = el('li', 'cs-option');
+        const label = el('p', 'cs-option-label', o.label);
+        if (o.chosen) label.append(el('span', 'cs-chosen', 'Chosen'));
+        li.append(label);
+        if (o.note) li.append(el('p', 'cs-option-note', o.note));
+        ul.append(li);
       });
+      optionNodes = [ul];
     }
 
-    let impact;
-    if (d.impact && d.impact.length) {
-      const ul = el('ul', 'cs-list');
-      d.impact.forEach((t) => ul.append(el('li', '', t)));
-      impact = [ul];
-    } else {
-      impact = [todo('impact (real results only)')];
-    }
-
-    page.append(
-      ...section('Problem', paras(d.problem, 'the problem in 2–3 lines')),
-      ...section('Options I considered', options),
-      ...section('Why I chose this', paras(d.why, 'why I chose this option')),
-      ...section('Solution', solution),
-      ...section('Impact', impact),
-      ...section('What I learned', paras(d.learned, 'what I learned')),
-      foot()
-    );
+    section('Problem', paras(item.problem));
+    section('Options I considered', optionNodes);
+    section('Why I chose this', paras(item.whyIChoseThis));
+    section('Solution', paras(item.solution));
+    section('Impact', paras(item.impact));
+    section('What I learned', paras(item.whatILearned));
+    page.append(foot(item.links));
   })();
 </script>
 
