@@ -1622,11 +1622,30 @@
 
     /* PROBLEMS I'VE SOLVED — a sideways row on native scroll-snap.
        Only the row scrolls sideways; the page keeps scrolling up and down. */
-    .problems-intro {
-      font-size: 13px;
-      color: var(--muted);
-      margin: -14px 0 18px;
+    /* soft fades at the row's edges, shown only on the side that has more cards */
+    .problems-row { position: relative; }
+
+    .problems-row::before,
+    .problems-row::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 18px;
+      width: 56px;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s var(--ease);
     }
+
+    .problems-row::before { left: 0;  background: linear-gradient(to right, var(--bg), transparent); }
+    .problems-row::after  { right: 0; background: linear-gradient(to left,  var(--bg), transparent); }
+
+    .problems-row.more-left::before,
+    .problems-row.more-right::after { opacity: 1; }
+
+    /* snapping pauses while the wheel drives the row, then settles on a card */
+    .problems-track.is-wheeling { scroll-snap-type: none; }
 
     .problems-track {
       display: grid;
@@ -2218,8 +2237,9 @@
     <!-- PROBLEMS I'VE SOLVED — cards come from problems.js -->
     <section id="problems">
       <h2 class="section-label">Problems I've Solved</h2>
-      <p class="problems-intro">In order, first to latest. Scroll sideways.</p>
-      <div class="problems-track" id="problemsTrack" tabindex="0" role="region" aria-label="Problems I've solved, in order. Scrolls sideways."></div>
+      <div class="problems-row" id="problemsRow">
+        <div class="problems-track" id="problemsTrack" tabindex="0" role="region" aria-label="Problems I've solved, in order. Scrolls sideways."></div>
+      </div>
     </section>
 
     <div class="divider"></div>
@@ -2432,7 +2452,45 @@
       );
       track.append(next);
 
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const row = document.getElementById('problemsRow');
+      const paintFades = () => {
+        const max = track.scrollWidth - track.clientWidth;
+        row.classList.toggle('more-left', track.scrollLeft > 2);
+        row.classList.toggle('more-right', track.scrollLeft < max - 2);
+      };
+      track.addEventListener('scroll', paintFades, { passive: true });
+      window.addEventListener('resize', paintFades);
+      paintFades();
+
+      // Wheel over the row moves it sideways; at either end the page scrolls on as normal
+      let wheelTimer, settleTimer, wheelDir = 0;
+      const settle = () => {
+        const max = track.scrollWidth - track.clientWidth;
+        const first = track.firstElementChild.offsetLeft;
+        const stops = [...track.children].map((c) => Math.min(c.offsetLeft - first, max));
+        const at = track.scrollLeft;
+        const target = wheelDir > 0
+          ? (stops.find((s) => s >= at - 1) ?? max)
+          : ([...stops].reverse().find((s) => s <= at + 1) ?? 0);
+        const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        track.scrollTo({ left: target, behavior: smooth ? 'smooth' : 'auto' });
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => track.classList.remove('is-wheeling'), smooth ? 450 : 0);
+      };
+      track.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+        const max = track.scrollWidth - track.clientWidth;
+        if ((e.deltaY < 0 && track.scrollLeft <= 0) || (e.deltaY > 0 && track.scrollLeft >= max - 1)) return;
+        e.preventDefault();
+        clearTimeout(settleTimer);
+        track.classList.add('is-wheeling');
+        wheelDir = Math.sign(e.deltaY);
+        track.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 40 : 1);
+        clearTimeout(wheelTimer);
+        wheelTimer = setTimeout(settle, 140);
+      }, { passive: false });
+
+      const reduce =window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (reduce || !('IntersectionObserver' in window)) return;
       const cards = track.querySelectorAll('.problem-card');
       cards.forEach((c) => c.classList.add('is-waiting'));
