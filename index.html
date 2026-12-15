@@ -1655,8 +1655,8 @@
       overflow-x: auto;
       overscroll-behavior-x: contain;
       scroll-snap-type: x mandatory;
-      padding: 4px 2px 18px;
-      scroll-padding-inline: 2px;
+      /* side padding lets the first and last card sit in the centre too */
+      padding: 4px calc(50% - 150px) 18px;
     }
 
     .problems-track:focus-visible {
@@ -1666,7 +1666,7 @@
     }
 
     .problem-card {
-      scroll-snap-align: start;
+      scroll-snap-align: center;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -1764,14 +1764,25 @@
 
     .problem-card.is-next .problem-title { color: var(--muted); }
 
+    /* the card in the centre is in focus; its neighbours step back */
+    .problems-track.has-focus .problem-card:not(.is-focus) {
+      opacity: 0.45;
+      transform: scale(0.96);
+    }
+
+    .problems-track.has-focus a.problem-card:not(.is-focus):hover { opacity: 0.75; }
+
+    .js .problems-track .problem-card.is-waiting { opacity: 0; }
+
     @media (max-width: 600px) {
-      .problems-track { grid-auto-columns: 84%; gap: 12px; }
+      .problems-track { grid-auto-columns: 100%; gap: 12px; padding-inline: 8%; }
       .problem-card { padding: 20px 18px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
       a.problem-card:hover { transform: none; }
-      .js .problem-card.is-waiting { opacity: 1; }
+      .problems-track.has-focus .problem-card:not(.is-focus) { transform: none; }
+      .js .problems-track .problem-card.is-waiting { opacity: 1; }
     }
 
     /* MOBILE */
@@ -2453,26 +2464,59 @@
       track.append(next);
 
       const row = document.getElementById('problemsRow');
-      const paintFades = () => {
+      const cardList = [...track.children];
+      const centerOf = (c) => c.offsetLeft - track.offsetLeft + c.offsetWidth / 2 - track.clientWidth / 2;
+      const clampLeft = (x) => Math.max(0, Math.min(x, track.scrollWidth - track.clientWidth));
+
+      let paintTick = false;
+      const paintRow = () => {
+        paintTick = false;
         const max = track.scrollWidth - track.clientWidth;
         row.classList.toggle('more-left', track.scrollLeft > 2);
         row.classList.toggle('more-right', track.scrollLeft < max - 2);
+        // the card nearest the middle is in focus — only when the row actually scrolls
+        track.classList.toggle('has-focus', max > 1);
+        let best = null, bestGap = Infinity;
+        cardList.forEach((c) => {
+          const gap = Math.abs(centerOf(c) - track.scrollLeft);
+          if (gap < bestGap) { bestGap = gap; best = c; }
+        });
+        cardList.forEach((c) => c.classList.toggle('is-focus', c === best));
       };
-      track.addEventListener('scroll', paintFades, { passive: true });
-      window.addEventListener('resize', paintFades);
-      paintFades();
+      const queuePaint = () => {
+        if (!paintTick) { paintTick = true; requestAnimationFrame(paintRow); }
+      };
+      track.addEventListener('scroll', queuePaint, { passive: true });
+      window.addEventListener('resize', queuePaint);
+      paintRow();
+
+      const smoothOk = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const centerCard = (c) => track.scrollTo({ left: clampLeft(centerOf(c)), behavior: smoothOk() ? 'smooth' : 'auto' });
+
+      // a dimmed neighbour comes to the centre on first click; the centred card opens
+      track.addEventListener('click', (e) => {
+        const card = e.target.closest('.problem-card');
+        if (!card || !track.classList.contains('has-focus') || card.classList.contains('is-focus')) return;
+        e.preventDefault();
+        centerCard(card);
+      });
+
+      // tabbing to a card brings it to the centre
+      track.addEventListener('focusin', (e) => {
+        const card = e.target.closest('.problem-card');
+        if (card) centerCard(card);
+      });
 
       // Wheel over the row moves it sideways; at either end the page scrolls on as normal
       let wheelTimer, settleTimer, wheelDir = 0;
       const settle = () => {
         const max = track.scrollWidth - track.clientWidth;
-        const first = track.firstElementChild.offsetLeft;
-        const stops = [...track.children].map((c) => Math.min(c.offsetLeft - first, max));
+        const stops = cardList.map((c) => clampLeft(centerOf(c)));
         const at = track.scrollLeft;
         const target = wheelDir > 0
           ? (stops.find((s) => s >= at - 1) ?? max)
           : ([...stops].reverse().find((s) => s <= at + 1) ?? 0);
-        const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const smooth = smoothOk();
         track.scrollTo({ left: target, behavior: smooth ? 'smooth' : 'auto' });
         clearTimeout(settleTimer);
         settleTimer = setTimeout(() => track.classList.remove('is-wheeling'), smooth ? 450 : 0);
