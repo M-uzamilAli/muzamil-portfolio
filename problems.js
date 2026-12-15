@@ -1,9 +1,9 @@
-/* Problems I've solved — the one list the home page row and problem.html both read.
-   To add a problem, add one object. Cards are shown in `order`; the detail page is
-   problem.html?slug=<slug>.
+/* Problems I've solved — the one list the home page row and its story pop-up read.
+   To add a problem, add one object. Cards are shown in `order`. Clicking a card opens
+   its full story in a pop-up; index.html#problem-<slug> links straight to it.
    Text fields take a string, or a list of strings for several paragraphs.
    options: [{ label, note, chosen }] — note is optional, chosen marks the one picked.
-   links (optional): { caseStudy, github } — shown at the foot of the detail page.
+   links (optional): { caseStudy, github } — shown at the foot of the pop-up.
    Any field left as '' or [] is simply not shown. */
 const PROBLEMS = [
   {
